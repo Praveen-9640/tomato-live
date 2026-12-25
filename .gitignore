@@ -1,0 +1,14 @@
+target/
+.env
+*.log
+.idea/
+*.iml
+.vscode/
+__pycache__/
+
+# Environment and secrets
+.env.*
+!.env.example
+
+# Build output
+target/

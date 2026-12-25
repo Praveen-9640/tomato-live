@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: ${TEST_DATABASE_URL:jdbc:postgresql://localhost:5432/tomato_test}
+    username: ${TEST_DATABASE_USERNAME:${DATABASE_USERNAME:tomato}}
+    password: ${TEST_DATABASE_PASSWORD:${DATABASE_PASSWORD:tomato}}
+app:
+  dispatch-radius-km: 5
+  offer-timeout-seconds: 30
+  rider-offline-seconds: 60
+  decline-cooldown-seconds: 120
+  eta-average-speed-kmh: 25
+  route-factor: 1.3
+  admin-email: ""
+  admin-password: ""
