@@ -1,0 +1,57 @@
+flowchart TB
+  subgraph Clients
+    Customer[Customer\nREST + SSE]
+    Restaurant[Restaurant\nMenu & Order Status]
+    Rider[Rider\nLocation Pings & Offers]
+    Admin[Admin\nStats, Jobs, Delays]
+    Webhook[Payment Provider\nHMAC-SHA256 Webhook]
+  end
+
+  subgraph SpringBoot["Tomato Live (Spring Boot 3.4.5 / Java 21)"]
+    RL[RateLimitFilter\nPer-IP Fixed Window]
+    SEC[SecurityConfig + JwtService\nStateless JWT & RBAC]
+
+    AuthCtrl[AuthController\n/api/auth/*]
+    RestCtrl[RestaurantController\n/api/restaurants/*]
+    OrderCtrl[OrderController\n/api/orders/*]
+    RiderCtrl[RiderController\n/api/riders/*]
+    OfferCtrl[OfferController\n/api/riders/*/offers/*]
+    PayCtrl[PaymentWebhookController\n/api/payments/webhook]
+    TrackCtrl[TrackingController\n/api/orders/*/track]
+    SupportCtrl[SupportController\n/api/support/ask]
+    AdminCtrl[AdminController\n/api/admin/*]
+
+    OrderSvc[OrderService + OrderStateMachine]
+    DispatchSvc[DispatchService + DispatchQueue]
+    DispatchWkr[DispatchWorker\n@Scheduled runOnce / expireOffers]
+    PaySvc[PaymentService + WebhookSignature]
+    TrackSvc[TrackingService + EtaService\nSSE Broadcaster]
+    SupportSvc[SupportService\nTools + DelayClassifier + DeterministicComposer]
+  end
+
+  subgraph Data["PostgreSQL + PostGIS (Flyway V1__schema.sql)"]
+    PG[(Relational Tables\nusers, orders, dispatch_jobs,\nrider_offers, payments, webhook_events)]
+    GIS[(PostGIS Spatial\nrider_locations GiST,\nST_DWithin, geography Point 4326)]
+  end
+
+  Customer --> RL --> SEC
+  Restaurant --> RL --> SEC
+  Rider --> RL --> SEC
+  Admin --> RL --> SEC
+  Webhook --> PayCtrl
+
+  SEC --> AuthCtrl & RestCtrl & OrderCtrl & RiderCtrl & OfferCtrl & TrackCtrl & SupportCtrl & AdminCtrl
+
+  OrderCtrl --> OrderSvc --> PG
+  OrderSvc -.after commit.-> TrackSvc
+  RiderCtrl --> GIS
+  RiderCtrl -.after commit.-> TrackSvc
+  OfferCtrl --> DispatchSvc --> PG
+  DispatchWkr -->|SKIP LOCKED / FOR UPDATE| DispatchSvc
+  DispatchSvc --> GIS
+  PayCtrl --> PaySvc --> PG
+  PaySvc -.after commit.-> TrackSvc
+  TrackCtrl --> TrackSvc -->|SSE| Customer
+  SupportCtrl --> SupportSvc --> PG
+  SupportSvc --> GIS
+  AdminCtrl --> PG

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -22,7 +23,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final Map<String, Integer> counts = new ConcurrentHashMap<>();
     private final AppProperties props;
     private final ObjectMapper mapper;
-    private volatile long window;
+    private final AtomicLong window = new AtomicLong();
 
     public RateLimitFilter(AppProperties props, ObjectMapper mapper) {
         this.props = props;
@@ -35,8 +36,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = request.getServletPath();
         if (LIMITED.contains(path)) {
             long now = Instant.now().getEpochSecond() / 60;
-            if (now != window) {
-                window = now;
+            long prev = window.get();
+            if (prev != now && window.compareAndSet(prev, now)) {
                 counts.clear();
             }
             int count = counts.merge(request.getRemoteAddr() + path, 1, Integer::sum);
