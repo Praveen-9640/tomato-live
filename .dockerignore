@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+target
+*.log
+.idea
+*.iml
+.vscode
+__pycache__
+scripts
+docker-compose.yml
+README.md
+Dockerfile
+.dockerignore
